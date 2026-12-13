@@ -663,11 +663,12 @@ function fmtDate(ts){ try { return new Date(ts).toLocaleDateString('it-IT', {day
 function renderNotesView(){
   const all = [];
   BOOKS.forEach(b => blocksOf(b).forEach((x, i) => { if (x[0] === 'my') all.push({b, i, text: x[1], quote: x[2], ts: x[3] || 0}); }));
+  store.reading.forEach(r => r.notes.forEach(n => all.push({r, b: r, text: n.text, pg: n.pg, ts: n.ts || 0})));
   all.sort((a, b) => b.ts - a.ts);
   const edited = Object.keys(store.edits).filter(id => byId(id)).length;
-  let h = '<h2 class="vh">Le mie note</h2><p class="lede">Tutte le note che hai scritto dentro i riassunti, dalla più recente. Tocca una nota per ritrovarla nel testo.</p>';
+  let h = '<h2 class="vh">Le mie note</h2><p class="lede">Le note dei riassunti e dei libri in lettura, dalla più recente. Tocca una nota per ritrovarla nel testo.</p>';
   if (!all.length) h += '<p class="empty">Non hai ancora note.<br>Apri un riassunto, tocca <b>✍️ Annota</b> e poi il paragrafo dove vuoi scrivere.<br>Oppure seleziona una frase.</p>';
-  h += all.map(n => '<div class="note"><button class="book" data-gonote="' + n.i + '" data-book="' + n.b.id + '">' + esc(n.b.t) + ' ›</button>' +
+  h += all.map(n => n.r ? '<div class="note jnote" data-journal="' + esc(n.r.id) + '"><button class="book">' + esc(n.r.t) + ' · in lettura ›</button><div class="txt">' + esc(n.text) + '</div><div class="when"><span>' + (n.pg ? 'p. ' + esc(n.pg) + ' · ' : '') + (n.ts ? fmtDate(n.ts) : '') + '</span></div></div>' : '<div class="note"><button class="book" data-gonote="' + n.i + '" data-book="' + n.b.id + '">' + esc(n.b.t) + ' ›</button>' +
     (n.quote ? '<blockquote>' + esc(n.quote) + '</blockquote>' : '') + (n.text ? '<div class="txt">' + esc(n.text) + '</div>' : '') +
     '<div class="when"><span>' + (n.ts ? fmtDate(n.ts) : '') + '</span></div></div>').join('');
   h += backupCard(edited);
