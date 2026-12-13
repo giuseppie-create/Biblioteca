@@ -764,6 +764,8 @@ function renderAddView(){
 // ---------- in lettura: reading journal ----------
 let journalId = null;
 const rbook = id => store.reading.find(r => r.id === id);
+const bookNotes = r => { const b = r.bid && byId(r.bid); return b ? blocksOf(b).map((x, i) => ({x, i, b})).filter(n => n.x[0] === 'my') : []; };
+const noteCount = r => r.notes.length + bookNotes(r).length;
 function renderReadingView(){
   if (journalId && rbook(journalId)) return renderJournal(journalId);
   journalId = null;
@@ -771,7 +773,7 @@ function renderReadingView(){
   const list = store.reading.slice().sort((a, b) => (b.upd || b.started) - (a.upd || a.started));
   let h = '<h2 class="vh">In lettura</h2><p class="lede">I libri che stai leggendo adesso. Prendi appunti mentre leggi; alla fine li mandi a Claude e diventano parte del riassunto.</p>';
   if (list.length){
-    h += '<ul class="list">' + list.map(r => '<li><button class="row" data-journal="' + r.id + '"><span class="cat-dot" style="--h:' + (HUES[r.c]||200) + '"></span><span class="main"><span class="t">' + esc(r.t) + '</span><span class="a">' + esc(r.a || '—') + ' · iniziato il ' + fmtDate(r.started) + '</span></span><span class="meta">' + (r.done ? '<span class="badge">inviato</span>' : '') + '✍️ ' + r.notes.length + '</span></button></li>').join('') + '</ul>';
+    h += '<ul class="list">' + list.map(r => '<li><button class="row" data-journal="' + r.id + '"><span class="cat-dot" style="--h:' + (HUES[r.c]||200) + '"></span><span class="main"><span class="t">' + esc(r.t) + '</span><span class="a">' + esc(r.a || '—') + ' · iniziato il ' + fmtDate(r.started) + '</span></span><span class="meta">' + (r.done ? '<span class="badge">inviato</span>' : '') + '✍️ ' + noteCount(r) + '</span></button></li>').join('') + '</ul>';
   }
   h += '<form class="card" id="rform" novalidate><h3>Inizia un nuovo libro</h3><p>Ti servono solo titolo e autore. La categoria si può cambiare dopo.</p>' +
     '<div class="field"><label for="rt">Titolo</label><input class="f" id="rt" autocomplete="off"></div>' +
@@ -797,14 +799,15 @@ function renderJournal(id){
     '<button class="icon-btn" id="jback" style="margin:10px 0 0 -10px">‹ In lettura</button>' +
     '<header class="rhead" style="padding-top:6px"><span class="cat" style="--h:' + (HUES[r.c]||200) + '"><span class="cat-dot" style="--h:' + (HUES[r.c]||200) + '"></span>In lettura · ' + esc(CATS[r.c] ? CATS[r.c].n : '') + '</span>' +
       '<h1>' + esc(r.t) + '</h1><div class="by">' + esc(r.a || '') + '</div>' +
-      '<div class="facts"><span>Iniziato il ' + fmtDate(r.started) + '</span><span>✍️ ' + r.notes.length + (r.notes.length === 1 ? ' nota' : ' note') + '</span>' + (r.done ? '<span class="edited">Inviato a Claude</span>' : '') + '</div></header>' +
+      '<div class="facts"><span>Iniziato il ' + fmtDate(r.started) + '</span><span>✍️ ' + noteCount(r) + (noteCount(r) === 1 ? ' nota' : ' note') + '</span>' + (r.done ? '<span class="edited">Inviato a Claude</span>' : '') + '</div></header>' +
     (r.bid && byId(r.bid) ? '<div class="actions" style="justify-content:flex-start;margin:0 0 10px"><button class="btn ghost" id="jopen">Apri highlight e domande</button></div>' : '') +
     '<div class="capture card" style="margin-top:4px">' +
       '<div class="field"><label for="jtext">' + (editNoteId ? 'Modifica nota' : 'Nuova nota') + '</label><textarea id="jtext" placeholder="Un’idea, una frase da ricordare, una domanda, un collegamento con un altro libro…"></textarea></div>' +
       '<div class="caprow"><div class="field pgf"><label for="jpg">Pagina / capitolo</label><input class="f" id="jpg" inputmode="text" autocomplete="off" value="' + esc(editNoteId ? '' : lastPg) + '" placeholder="es. 112 o cap. 4"></div>' +
       '<div class="actions">' + (editNoteId ? '<button class="btn ghost" id="jcancel">Annulla</button>' : '') + '<button class="btn" id="jsave">' + (editNoteId ? 'Salva' : 'Salva nota') + '</button></div></div></div>' +
-    (notes.length ? '<div class="res-head"><span>Le tue note, dalla più recente</span><span>tocca per modificare</span></div>' : '<p class="empty" style="padding:28px 8px">Ancora nessuna nota. Scrivi la prima qui sopra.</p>') +
+    (notes.length ? '<div class="res-head"><span>Le tue note, dalla più recente</span><span>tocca per modificare</span></div>' : bookNotes(r).length ? '' : '<p class="empty" style="padding:28px 8px">Ancora nessuna nota. Scrivi la prima qui sopra.</p>') +
     notes.map(n => '<div class="note jnote" data-jn="' + n.id + '">' + '<div class="txt">' + esc(n.text) + '</div><div class="when"><span>' + (n.pg ? 'p. ' + esc(n.pg) + ' · ' : '') + fmtDate(n.ts) + '</span></div></div>').join('') +
+    (bookNotes(r).length ? '<div class="res-head"><span>Nel riassunto</span><span>' + bookNotes(r).length + '</span></div>' + bookNotes(r).map(n => '<div class="note">' + (n.x[2] ? '<blockquote>' + esc(n.x[2]) + '</blockquote>' : '') + (n.x[1] ? '<div class="txt">' + esc(n.x[1]) + '</div>' : '') + '</div>').join('') : '') +
     '<div class="card"><h3>Hai finito il libro?</h3><p>Manda a Claude le tue note già impaginate. Claude scrive il riassunto con dentro le tue note e lo aggiunge alla libreria.</p>' +
       '<div class="actions" style="justify-content:flex-start"><button class="btn" id="jsend">Invia a Claude per il riassunto</button><button class="btn ghost" id="jdraft">Metti in libreria come bozza</button></div></div>' +
     '<div class="card"><h3>Dettagli del libro</h3>' +
