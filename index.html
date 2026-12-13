@@ -294,6 +294,8 @@ if (!store.seed1){
   });
   store.seed1 = 1; save();
 }
+// title of the Lincoln book, given after the first seed
+store.reading.forEach(r => { if (r.t === 'Lincoln' && !r.a){ r.t = 'Team of Rivals'; r.a = 'Doris Kearns Goodwin'; save(); } });
 const byId = id => BOOKS.find(b => b.id === id);
 const minutes = b => Math.max(1, Math.round(b._words / 220));
 const totalNotes = () => BOOKS.reduce((n, b) => n + b._notes, 0);
