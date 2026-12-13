@@ -142,6 +142,9 @@ textarea:focus,input.f:focus,select.f:focus{outline:none;border-color:var(--acce
 .btn.danger{background:none;color:var(--danger);padding:6px 8px;font-weight:500;font-size:13px}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .note{border-top:1px solid var(--line);padding:12px 0}
+.ngroup{border-top:1px solid var(--line)}
+.ngroup summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:16px}
+.ngroup summary span{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
 .note q,.note blockquote{display:block;margin:0 0 6px;padding-left:10px;border-left:3px solid var(--accent);font-family:var(--f-read);font-style:italic;quotes:none}
 .note .txt{white-space:pre-wrap;font-family:var(--f-read);font-size:15.5px}
 .note .when{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-variant-numeric:tabular-nums}
@@ -279,6 +282,18 @@ function migrate(){
   store.notes = []; save();
 }
 migrate(); rebuild();
+// one-time: books being read on 13 Dec 2026 (skips any already in the list)
+if (!store.seed1){
+  [['Axis of Resistance', '', 'geo', 'axis of resistance'],
+   ['Adolescenti esplosivi', 'Stefano Rossi', 'comm', 'adolescenti esplosivi', 'adolescenti-esplosivi'],
+   ['Nonviolent Communication', 'Marshall B. Rosenberg', 'comm', 'violent communication'],
+   ['Lincoln', '', 'bio', 'linco']].forEach(([t, a, c, k, bid], i) => {
+    let r = store.reading.find(x => String(x.t).toLowerCase().replace('-', '').includes(k));
+    if (!r){ r = {id: 'rs' + i, t, a, c, started: Date.now(), upd: Date.now() - i, notes: []}; store.reading.push(r); }
+    if (bid) r.bid = bid;
+  });
+  store.seed1 = 1; save();
+}
 const byId = id => BOOKS.find(b => b.id === id);
 const minutes = b => Math.max(1, Math.round(b._words / 220));
 const totalNotes = () => BOOKS.reduce((n, b) => n + b._notes, 0);
@@ -661,16 +676,19 @@ document.addEventListener('selectionchange', () => {
 // ---------- notes view ----------
 function fmtDate(ts){ try { return new Date(ts).toLocaleDateString('it-IT', {day:'numeric', month:'short', year:'numeric'}); } catch(e){ return ''; } }
 function renderNotesView(){
-  const all = [];
-  BOOKS.forEach(b => blocksOf(b).forEach((x, i) => { if (x[0] === 'my') all.push({b, i, text: x[1], quote: x[2], ts: x[3] || 0}); }));
-  store.reading.forEach(r => r.notes.forEach(n => all.push({r, b: r, text: n.text, pg: n.pg, ts: n.ts || 0})));
-  all.sort((a, b) => b.ts - a.ts);
+  const groups = new Map();
+  const group = (key, t) => { if (!groups.has(key)) groups.set(key, {t, items: [], last: 0}); return groups.get(key); };
+  const add = (g, ts, html) => { g.items.push(html); g.last = Math.max(g.last, ts); };
+  const when = (pg, ts) => (pg ? 'p. ' + esc(pg) + ' · ' : '') + (ts ? fmtDate(ts) : '');
+  BOOKS.forEach(b => blocksOf(b).forEach((x, i) => { if (x[0] !== 'my') return;
+    add(group(b.id, b.t), x[3] || 0, '<div class="note">' + (x[2] ? '<blockquote>' + esc(x[2]) + '</blockquote>' : '') + (x[1] ? '<div class="txt">' + esc(x[1]) + '</div>' : '') +
+      '<div class="when"><span>' + when('', x[3]) + '</span><button class="book" data-gonote="' + i + '" data-book="' + b.id + '">Vai al testo ›</button></div></div>'); }));
+  store.reading.forEach(r => r.notes.slice().sort((a, b) => a.ts - b.ts).forEach(n => {
+    add(group(r.bid || r.id, r.t), n.ts || 0, '<div class="note jnote" data-journal="' + esc(r.id) + '"><div class="txt">' + esc(n.text) + '</div><div class="when"><span>' + when(n.pg, n.ts) + '</span></div></div>'); }));
   const edited = Object.keys(store.edits).filter(id => byId(id)).length;
-  let h = '<h2 class="vh">Le mie note</h2><p class="lede">Le note dei riassunti e dei libri in lettura, dalla più recente. Tocca una nota per ritrovarla nel testo.</p>';
-  if (!all.length) h += '<p class="empty">Non hai ancora note.<br>Apri un riassunto, tocca <b>✍️ Annota</b> e poi il paragrafo dove vuoi scrivere.<br>Oppure seleziona una frase.</p>';
-  h += all.map(n => n.r ? '<div class="note jnote" data-journal="' + esc(n.r.id) + '"><button class="book">' + esc(n.r.t) + ' · in lettura ›</button><div class="txt">' + esc(n.text) + '</div><div class="when"><span>' + (n.pg ? 'p. ' + esc(n.pg) + ' · ' : '') + (n.ts ? fmtDate(n.ts) : '') + '</span></div></div>' : '<div class="note"><button class="book" data-gonote="' + n.i + '" data-book="' + n.b.id + '">' + esc(n.b.t) + ' ›</button>' +
-    (n.quote ? '<blockquote>' + esc(n.quote) + '</blockquote>' : '') + (n.text ? '<div class="txt">' + esc(n.text) + '</div>' : '') +
-    '<div class="when"><span>' + (n.ts ? fmtDate(n.ts) : '') + '</span></div></div>').join('');
+  let h = '<h2 class="vh">Le mie note</h2><p class="lede">Raggruppate per libro. Tocca un titolo per aprirlo o chiuderlo.</p>';
+  if (!groups.size) h += '<p class="empty">Non hai ancora note.<br>Apri un riassunto, tocca <b>✍️ Annota</b> e poi il paragrafo dove vuoi scrivere.<br>Oppure seleziona una frase.</p>';
+  h += [...groups.values()].sort((a, b) => b.last - a.last).map((g, k) => '<details class="ngroup"' + (k ? '' : ' open') + '><summary>' + esc(g.t) + ' <span>' + g.items.length + '</span></summary>' + g.items.join('') + '</details>').join('');
   h += backupCard(edited);
   $('#notesview').innerHTML = h;
   bindBackup();
@@ -778,6 +796,7 @@ function renderJournal(id){
     '<header class="rhead" style="padding-top:6px"><span class="cat" style="--h:' + (HUES[r.c]||200) + '"><span class="cat-dot" style="--h:' + (HUES[r.c]||200) + '"></span>In lettura · ' + esc(CATS[r.c] ? CATS[r.c].n : '') + '</span>' +
       '<h1>' + esc(r.t) + '</h1><div class="by">' + esc(r.a || '') + '</div>' +
       '<div class="facts"><span>Iniziato il ' + fmtDate(r.started) + '</span><span>✍️ ' + r.notes.length + (r.notes.length === 1 ? ' nota' : ' note') + '</span>' + (r.done ? '<span class="edited">Inviato a Claude</span>' : '') + '</div></header>' +
+    (r.bid && byId(r.bid) ? '<div class="actions" style="justify-content:flex-start;margin:0 0 10px"><button class="btn ghost" id="jopen">Apri highlight e domande</button></div>' : '') +
     '<div class="capture card" style="margin-top:4px">' +
       '<div class="field"><label for="jtext">' + (editNoteId ? 'Modifica nota' : 'Nuova nota') + '</label><textarea id="jtext" placeholder="Un’idea, una frase da ricordare, una domanda, un collegamento con un altro libro…"></textarea></div>' +
       '<div class="caprow"><div class="field pgf"><label for="jpg">Pagina / capitolo</label><input class="f" id="jpg" inputmode="text" autocomplete="off" value="' + esc(editNoteId ? '' : lastPg) + '" placeholder="es. 112 o cap. 4"></div>' +
@@ -802,6 +821,7 @@ function journalText(r){
 }
 function bindJournal(r){
   const touch = () => { r.upd = Date.now(); save(); };
+  if ($('#jopen')) $('#jopen').addEventListener('click', () => { go('lib'); openBook(r.bid); });
   $('#jback').addEventListener('click', () => { journalId = null; editNoteId = null; renderReadingView(); window.scrollTo(0, 0); });
   $('#jsave').addEventListener('click', () => {
     const text = $('#jtext').value.trim(); const pg = $('#jpg').value.trim();
@@ -839,8 +859,10 @@ function bindJournal(r){
     if (!btn.dataset.armed){ btn.dataset.armed = '1'; btn.textContent = 'Tocca di nuovo per confermare'; return; }
     const blocks = [['h', '🎯 Bozza: le mie note di lettura'], ['p', 'Riassunto da completare. Le note sono in ordine di lettura.'], ['hr', '']];
     r.notes.slice().sort((a, b) => a.ts - b.ts).forEach(n => blocks.push(['my', n.text, n.pg ? 'p. ' + n.pg : '', n.ts]));
-    const b = {id: 'u' + Date.now().toString(36), t: r.t, a: r.a, c: r.c, b: blocks};
-    store.books.push(b); store.reading = store.reading.filter(x => x.id !== r.id); journalId = null; save(); rebuild(); renderChips();
+    let b = r.bid && byId(r.bid);
+    if (b) setBlocks(b, blocksOf(b).concat(blocks.filter(x => x[0] === 'my')));
+    else { b = {id: 'u' + Date.now().toString(36), t: r.t, a: r.a, c: r.c, b: blocks}; store.books.push(b); }
+    store.reading = store.reading.filter(x => x.id !== r.id); journalId = null; save(); rebuild(); renderChips();
     toast('Aggiunto alla libreria come bozza'); go('lib'); openBook(b.id);
   });
   $('#jmeta').addEventListener('click', () => {
