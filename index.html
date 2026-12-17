@@ -310,6 +310,20 @@ if (!store.seed2){
   delete store.edits['adolescenti-esplosivi'];
   r.upd = now; store.seed2 = 1; save();
 }
+// one-time: more highlights of Adolescenti esplosivi (17 Dec 2026)
+if (!store.seed3){
+  let r = store.reading.find(x => String(x.t).toLowerCase().includes('adolescenti esplosivi'));
+  if (!r){ r = {id: 'rs1', t: 'Adolescenti esplosivi', a: 'Stefano Rossi', c: 'comm', started: Date.now(), notes: []}; store.reading.push(r); }
+  const more = [
+    ['«Reggere la psiche significa imparare a stare in piedi sulle proprie gambe, senza più avere bisogno (come il bambino) del sostegno genitoriale.»', '29'],
+    ['«Il genitore moralizzatore, forte del peso del suo senso di responsabilità, si siede su un lato dell’altalena ma, in tal modo, alleggerisce del tutto l’adolescente che, sul versante opposto, come Danilo, vola in alto e leggero, senza pesi né responsabilità. Tanto ci pensa la mamma a trattare con insegnanti, allenatori e educatori.»', '34'],
+    ['«Il genitore moralizzatore è destinato ad avere un figlio scapestrato. Un figlio che, nella migliore delle ipotesi, sarà poco responsabile; nella peggiore proverà un insano gusto per la trasgressione e i comportamenti antisociali.»', '34'],
+    ['❓ Domanda articolata del viandante\n• Quale decisione è davvero giusta per la mia anima?\n• In che modo influenzerà il mio futuro?\n• Lo renderà sublime o mediocre?', '37']
+  ];
+  const now = Date.now();
+  more.forEach(([text, pg], i) => r.notes.push({id: 'jt' + i, text, pg, ts: now + i}));
+  r.upd = now; store.seed3 = 1; save();
+}
 // title of the Lincoln book, given after the first seed
 store.reading.forEach(r => { if (r.t === 'Lincoln' && !r.a){ r.t = 'Team of Rivals'; r.a = 'Doris Kearns Goodwin'; save(); } });
 const byId = id => BOOKS.find(b => b.id === id);
